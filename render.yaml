@@ -2,17 +2,17 @@
 # Dashboard: New + > Blueprint > pick this repository. Full guide: DEPLOYMENT.md
 #
 # FREE-TIER NOTES (verified in Render's docs):
-#  - The free web service spins down after 15 minutes without traffic (first request then takes ~1 minute).
-#  - The free Postgres database EXPIRES 30 days after creation, has a 1 GB limit, and has NO backups.
-#    For anything you must keep, set the database plan to "basic-256mb" (paid) and run scripts/backup-db.sh regularly.
+# - The free web service spins down after 15 minutes without traffic (first request then takes ~1 minute).
+# - The free Postgres database EXPIRES 30 days after creation, has a 1 GB limit, and has NO backups.
+#   For anything you must keep, set the database plan to "basic-256mb" (paid) and run scripts/backup-db.sh regularly.
 
 databases:
   - name: lakbay-caraga-db
     databaseName: lakbay_caraga
     user: lakbay_caraga
-    plan: free              # change to basic-256mb to avoid the 30-day expiry
-    region: singapore       # closest to the Philippines; the web service must use the SAME region
-    ipAllowList:            # external access is needed to seed and back up from your own computer
+    plan: free           # change to basic-256mb to avoid the 30-day expiry
+    region: singapore    # closest to the Philippines; the web service must use the SAME region
+    ipAllowList:         # external access is needed to seed and back up from your own computer
       - source: 0.0.0.0/0
         description: Any IP (password-protected). Replace with your own IP / network to tighten.
 
@@ -21,8 +21,8 @@ services:
     name: lakbay-caraga-api
     runtime: node
     region: singapore
-    plan: free              # change to starter to keep the API awake (no spin-down)
-    branch: main
+    plan: free           # change to starter to keep the API awake (no spin-down)
+    branch: backend
     autoDeploy: true
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     startCommand: npx prisma migrate deploy && npm run start:prod
