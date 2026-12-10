@@ -1,0 +1,542 @@
+// =============================================================================
+// Lakbay Caraga API  |  prisma/schema.prisma
+// PostgreSQL + Prisma | 3NF | Region XIII (Caraga) tourism + tour packages
+//
+// 16 base tables (Midterm) + 4 new tables (post-midterm panel feedback):
+//   tour_packages, package_destinations, package_inclusions, tour_schedules
+//
+// NOTE: Prisma cannot declare CHECK constraints or expression indexes.
+// They live in prisma/sql/check_constraints.sql and are applied through a
+// `prisma migrate dev --create-only` migration (see that file's header).
+// NOTE: Prisma's `autoincrement()` maps to SERIAL, not IDENTITY. Functionally
+// equivalent for the API; document it as "AI (auto-increment)".
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum SpotStatus {
+  active
+  inactive
+
+  @@map("spot_status")
+}
+
+enum TipKind {
+  highlight
+  tip
+
+  @@map("tip_kind")
+}
+
+enum BookingStatus {
+  Pending
+  Confirmed
+  Cancelled
+  Completed // required so tour-level reviews can be limited to completed tours
+
+  @@map("booking_status")
+}
+
+enum InquiryTopic {
+  Fees
+  Hours
+  Transport
+  Guide
+  Other
+  TripPlanning   @map("Trip planning")
+  GroupRates     @map("Group rates")
+  Accessibility
+  GeneralInquiry @map("General inquiry")
+
+  @@map("inquiry_topic")
+}
+
+enum InquiryStatus {
+  open
+  answered
+  closed
+
+  @@map("inquiry_status")
+}
+
+enum TourType {
+  LandTour      @map("Land Tour")
+  IslandHopping @map("Island Hopping")
+  Combined
+
+  @@map("tour_type")
+}
+
+enum BookingCategory {
+  Solo
+  Group
+  Joiner
+
+  @@map("booking_category")
+}
+
+enum VerificationStatus {
+  Pending
+  Verified
+  Rejected
+
+  @@map("verification_status")
+}
+
+enum ScheduleStatus {
+  Open
+  Full
+  Cancelled
+  Completed
+
+  @@map("schedule_status")
+}
+
+// -----------------------------------------------------------------------------
+// 1. ROLES
+// -----------------------------------------------------------------------------
+model Role {
+  roleId   Int    @id @default(autoincrement()) @map("role_id") @db.SmallInt
+  roleName String @unique @map("role_name") @db.VarChar(30) // 'Registered User' | 'Tourism Staff / Admin'
+
+  users User[]
+
+  @@map("roles")
+}
+
+// -----------------------------------------------------------------------------
+// 2. USERS
+// -----------------------------------------------------------------------------
+model User {
+  userId       Int      @id @default(autoincrement()) @map("user_id")
+  roleId       Int      @map("role_id") @db.SmallInt
+  name         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(100) // stored lowercase (see check_constraints.sql)
+  passwordHash String   @map("password_hash") @db.VarChar(255) // Argon2id
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  role              Role        @relation(fields: [roleId], references: [roleId], onDelete: Restrict)
+  sessions          Session[]
+  favorites         Favorite[]
+  bookings          Booking[]   @relation("BookingOwner")
+  verifiedBookings  Booking[]   @relation("BookingVerifier")
+  inquiries         Inquiry[]   @relation("InquiryAuthor")
+  respondedInquiries Inquiry[]  @relation("InquiryResponder")
+  reviews           Review[]
+  auditLogs         AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// 3. SESSIONS (hashed rotating refresh tokens; row deleted on logout)
+// -----------------------------------------------------------------------------
+model Session {
+  sessionId String   @id @default(dbgenerated("gen_random_uuid()")) @map("session_id") @db.Uuid
+  userId    Int      @map("user_id")
+  tokenHash String   @unique @map("token_hash") @db.VarChar(255) // Argon2id hash of refresh token
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  expiresAt DateTime @map("expires_at") @db.Timestamptz() // now() + 7 days
+
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// -----------------------------------------------------------------------------
+// 4. PROVINCES
+// -----------------------------------------------------------------------------
+model Province {
+  provinceId   Int    @id @default(autoincrement()) @map("province_id")
+  provinceName String @unique @map("province_name") @db.VarChar(60)
+
+  municipalities Municipality[]
+
+  @@map("provinces")
+}
+
+// -----------------------------------------------------------------------------
+// 5. MUNICIPALITIES
+// -----------------------------------------------------------------------------
+model Municipality {
+  municipalityId   Int    @id @default(autoincrement()) @map("municipality_id")
+  provinceId       Int    @map("province_id")
+  municipalityName String @map("municipality_name") @db.VarChar(80)
+
+  province     Province      @relation(fields: [provinceId], references: [provinceId], onDelete: Restrict)
+  destinations Destination[]
+
+  @@unique([provinceId, municipalityName])
+  @@index([provinceId])
+  @@map("municipalities")
+}
+
+// -----------------------------------------------------------------------------
+// 6. CATEGORIES
+// -----------------------------------------------------------------------------
+model Category {
+  categoryId   Int     @id @default(autoincrement()) @map("category_id")
+  categoryName String  @unique @map("category_name") @db.VarChar(50)
+  description  String? @db.VarChar(255)
+
+  destinations DestinationCategory[]
+
+  @@map("categories")
+}
+
+// -----------------------------------------------------------------------------
+// 7. DESTINATIONS
+// -----------------------------------------------------------------------------
+model Destination {
+  destinationId  Int        @id @default(autoincrement()) @map("destination_id")
+  slug           String     @unique @db.VarChar(120)
+  municipalityId Int        @map("municipality_id")
+  name           String     @db.VarChar(120)
+  summary        String     @db.VarChar(255)
+  description    String     @db.Text
+  bestTime       String?    @map("best_time") @db.VarChar(100)
+  gettingThere   String?    @map("getting_there") @db.Text
+  imageUrl       String     @map("image_url") @db.VarChar(255)
+  imageAlt       String     @map("image_alt") @db.VarChar(255)
+  capacity       Int        @default(100) // CHECK > 0
+  latitude       Decimal?   @db.Decimal(9, 6) // CHECK -90..90
+  longitude      Decimal?   @db.Decimal(9, 6) // CHECK -180..180
+  status         SpotStatus @default(active) // soft delete = 'inactive'
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
+
+  municipality Municipality           @relation(fields: [municipalityId], references: [municipalityId], onDelete: Restrict)
+  categories   DestinationCategory[]
+  fees         Fee[]
+  openingHours OpeningHour[]
+  tips         HighlightTip[]
+  favorites    Favorite[]
+  bookings     Booking[]
+  inquiries    Inquiry[]
+  reviews      Review[]
+  packageStops PackageDestination[]
+
+  @@index([municipalityId])
+  @@index([status])
+  @@map("destinations")
+}
+
+// -----------------------------------------------------------------------------
+// 8. DESTINATION_CATEGORIES (junction)
+// -----------------------------------------------------------------------------
+model DestinationCategory {
+  destinationId Int @map("destination_id")
+  categoryId    Int @map("category_id")
+
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+  category    Category    @relation(fields: [categoryId], references: [categoryId], onDelete: Restrict)
+
+  @@id([destinationId, categoryId])
+  @@index([categoryId])
+  @@map("destination_categories")
+}
+
+// -----------------------------------------------------------------------------
+// 9. FEES
+// -----------------------------------------------------------------------------
+model Fee {
+  feeId         Int     @id @default(autoincrement()) @map("fee_id")
+  destinationId Int     @map("destination_id")
+  label         String  @db.VarChar(60)
+  amountPhp     Decimal @map("amount_php") @db.Decimal(8, 2) // CHECK >= 0
+
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+
+  @@unique([destinationId, label])
+  @@map("fees")
+}
+
+// -----------------------------------------------------------------------------
+// 10. OPENING_HOURS
+// -----------------------------------------------------------------------------
+model OpeningHour {
+  hoursId       Int    @id @default(autoincrement()) @map("hours_id")
+  destinationId Int    @map("destination_id")
+  days          String @db.VarChar(60)
+  opensCloses   String @map("opens_closes") @db.VarChar(60)
+
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+
+  @@index([destinationId])
+  @@map("opening_hours")
+}
+
+// -----------------------------------------------------------------------------
+// 11. HIGHLIGHT_TIPS
+// -----------------------------------------------------------------------------
+model HighlightTip {
+  tipId         Int     @id @default(autoincrement()) @map("tip_id")
+  destinationId Int     @map("destination_id")
+  kind          TipKind
+  text          String  @db.VarChar(255)
+
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+
+  @@index([destinationId])
+  @@map("highlight_tips")
+}
+
+// -----------------------------------------------------------------------------
+// 12. FAVORITES (junction)
+// -----------------------------------------------------------------------------
+model Favorite {
+  userId        Int      @map("user_id")
+  destinationId Int      @map("destination_id")
+  savedAt       DateTime @default(now()) @map("saved_at") @db.Timestamptz()
+
+  user        User        @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+
+  @@id([userId, destinationId])
+  @@index([destinationId])
+  @@map("favorites")
+}
+
+// =============================================================================
+// NEW: TRAVELING TOURS & PACKAGE BOOKING
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 17. TOUR_PACKAGES (curated multi-stop loops)
+// -----------------------------------------------------------------------------
+model TourPackage {
+  tourPackageId        Int        @id @default(autoincrement()) @map("tour_package_id")
+  slug                 String     @unique @db.VarChar(120)
+  name                 String     @db.VarChar(120)
+  summary              String     @db.VarChar(255)
+  description          String     @db.Text
+  tourType             TourType   @map("tour_type")
+  durationDays         Int        @default(1) @map("duration_days") // CHECK >= 1
+  priceWithFood        Decimal    @map("price_with_food") @db.Decimal(10, 2) // per person; CHECK >= 0
+  priceWithoutFood     Decimal    @map("price_without_food") @db.Decimal(10, 2) // per person; CHECK >= 0
+  minGroupSize         Int        @default(1) @map("min_group_size")
+  maxGroupSize         Int        @map("max_group_size") // CHECK >= min_group_size
+  cancellationCutoffHrs Int       @default(48) @map("cancellation_cutoff_hours") // used to compute bookings.cancellation_deadline
+  downPaymentPercent    Decimal    @default(30) @map("down_payment_percent") @db.Decimal(5, 2) // % of total due as down payment; CHECK 0-100
+  imageUrl             String     @map("image_url") @db.VarChar(255)
+  imageAlt             String     @map("image_alt") @db.VarChar(255)
+  status               SpotStatus @default(active) // soft delete = 'inactive'
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
+
+  stops      PackageDestination[]
+  inclusions PackageInclusion[]
+  schedules  TourSchedule[]
+  bookings   Booking[]
+  reviews    Review[]
+
+  @@index([tourType])
+  @@index([status])
+  @@index([priceWithoutFood])
+  @@map("tour_packages")
+}
+
+// -----------------------------------------------------------------------------
+// 18. PACKAGE_DESTINATIONS (junction: ordered stops in a tour loop)
+// -----------------------------------------------------------------------------
+model PackageDestination {
+  tourPackageId Int @map("tour_package_id")
+  destinationId Int @map("destination_id")
+  stopOrder     Int @map("stop_order") // 1-based order within the loop
+  dayNumber     Int @default(1) @map("day_number") // which day of a multi-day tour
+
+  tourPackage TourPackage @relation(fields: [tourPackageId], references: [tourPackageId], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [destinationId], onDelete: Restrict)
+
+  @@id([tourPackageId, destinationId])
+  @@unique([tourPackageId, stopOrder])
+  @@index([destinationId])
+  @@map("package_destinations")
+}
+
+// -----------------------------------------------------------------------------
+// 19. PACKAGE_INCLUSIONS (what is / is not covered by the package price)
+// -----------------------------------------------------------------------------
+model PackageInclusion {
+  inclusionId   Int     @id @default(autoincrement()) @map("inclusion_id")
+  tourPackageId Int     @map("tour_package_id")
+  item          String  @db.VarChar(100) // e.g. 'Entrance fees', 'Boat rental', 'Tour guide', 'Van transfer'
+  isIncluded    Boolean @default(true) @map("is_included") // false = explicitly excluded
+  notes         String? @db.VarChar(255)
+
+  tourPackage TourPackage @relation(fields: [tourPackageId], references: [tourPackageId], onDelete: Cascade)
+
+  @@unique([tourPackageId, item])
+  @@map("package_inclusions")
+}
+
+// -----------------------------------------------------------------------------
+// 20. TOUR_SCHEDULES (dated departures; what a 'Joiner' joins)
+// -----------------------------------------------------------------------------
+model TourSchedule {
+  scheduleId       Int            @id @default(autoincrement()) @map("schedule_id")
+  tourPackageId    Int            @map("tour_package_id")
+  departureDate    DateTime       @map("departure_date") @db.Date
+  maxSlots         Int            @map("max_slots") // CHECK > 0
+  openForJoiners   Boolean        @default(true) @map("open_for_joiners")
+  status           ScheduleStatus @default(Open)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tourPackage TourPackage @relation(fields: [tourPackageId], references: [tourPackageId], onDelete: Cascade)
+  bookings    Booking[]
+
+  @@unique([tourPackageId, departureDate])
+  @@index([departureDate])
+  @@index([status])
+  @@map("tour_schedules")
+}
+
+// -----------------------------------------------------------------------------
+// 13. BOOKINGS (destination visit OR tour package; see check_constraints.sql)
+// -----------------------------------------------------------------------------
+model Booking {
+  bookingId String @id @default(dbgenerated("gen_random_uuid()")) @map("booking_id") @db.Uuid
+
+  // Who / what
+  userId         Int? @map("user_id") // NULL only for on-site walk-ins without an account
+  destinationId  Int? @map("destination_id") // exactly one of destination_id / tour_package_id
+  tourPackageId  Int? @map("tour_package_id")
+  tourScheduleId Int? @map("tour_schedule_id") // REQUIRED when booking_category = 'Joiner'
+
+  // Booking details
+  bookingCategory BookingCategory @default(Solo) @map("booking_category")
+  visitDate       DateTime        @map("visit_date") @db.Date
+  guests          Int // CHECK >= 1
+  includeFood     Boolean         @default(false) @map("include_food") // with-food vs without-food pricing
+  allergies       String?         @db.VarChar(255) // alerts tour staff (e.g. seafood/shrimp)
+  status          BookingStatus   @default(Pending)
+
+  // Pricing and down payment (tracked only; no payment gateway)
+  totalAmount         Decimal?  @map("total_amount") @db.Decimal(10, 2) // CHECK >= 0
+  downPaymentAmount   Decimal   @default(0) @map("down_payment_amount") @db.Decimal(10, 2) // CHECK >= 0 and <= total
+  downPaymentPaid     Boolean   @default(false) @map("down_payment_paid")
+  downPaymentPaidAt   DateTime? @map("down_payment_paid_at") @db.Timestamptz()
+
+  // Walk-ins
+  isWalkIn           Boolean            @default(false) @map("is_walk_in")
+  walkInName         String?            @map("walk_in_name") @db.VarChar(100)
+  walkInContact      String?            @map("walk_in_contact") @db.VarChar(100)
+  verificationStatus VerificationStatus @default(Pending) @map("verification_status")
+  verifiedById       Int?               @map("verified_by_id")
+  verifiedAt         DateTime?          @map("verified_at") @db.Timestamptz()
+
+  // Cancellation cutoff
+  cancellationDeadline DateTime? @map("cancellation_deadline") @db.Timestamptz() // PATCH status -> Cancelled after this = 400
+  cancelledAt          DateTime? @map("cancelled_at") @db.Timestamptz()
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user         User?         @relation("BookingOwner", fields: [userId], references: [userId], onDelete: Restrict)
+  verifiedBy   User?         @relation("BookingVerifier", fields: [verifiedById], references: [userId], onDelete: SetNull)
+  destination  Destination?  @relation(fields: [destinationId], references: [destinationId], onDelete: Restrict)
+  tourPackage  TourPackage?  @relation(fields: [tourPackageId], references: [tourPackageId], onDelete: Restrict)
+  tourSchedule TourSchedule? @relation(fields: [tourScheduleId], references: [scheduleId], onDelete: Restrict)
+  reviews      Review[]
+
+  @@index([userId])
+  @@index([destinationId, visitDate]) // daily capacity check
+  @@index([tourPackageId])
+  @@index([tourScheduleId])
+  @@index([status])
+  @@index([cancellationDeadline])
+  @@map("bookings")
+}
+
+// -----------------------------------------------------------------------------
+// 14. INQUIRIES
+// -----------------------------------------------------------------------------
+model Inquiry {
+  inquiryId     String        @id @default(dbgenerated("gen_random_uuid()")) @map("inquiry_id") @db.Uuid
+  userId        Int?          @map("user_id") // NULL for guest (Visitor) submissions
+  destinationId Int?          @map("destination_id") // optional: general inquiries need no destination
+  name          String        @db.VarChar(60) // CHECK 2-60 chars
+  email         String        @db.VarChar(100)
+  topic         InquiryTopic
+  visitDate     DateTime?     @map("visit_date") @db.Date
+  message       String        @db.VarChar(500) // CHECK 10-500 chars
+  status        InquiryStatus @default(open)
+  response      String?       @db.Text
+  respondedAt   DateTime?     @map("responded_at") @db.Timestamptz()
+  respondedById Int?          @map("responded_by_id")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  user        User?        @relation("InquiryAuthor", fields: [userId], references: [userId], onDelete: SetNull)
+  respondedBy User?        @relation("InquiryResponder", fields: [respondedById], references: [userId], onDelete: SetNull)
+  destination Destination? @relation(fields: [destinationId], references: [destinationId], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([destinationId])
+  @@index([respondedById])
+  @@index([status, topic])
+  @@map("inquiries")
+}
+
+// -----------------------------------------------------------------------------
+// 15. REVIEWS (destination OR completed tour package; exactly one target)
+// -----------------------------------------------------------------------------
+model Review {
+  reviewId      Int      @id @default(autoincrement()) @map("review_id")
+  userId        Int      @map("user_id")
+  destinationId Int?     @map("destination_id")
+  tourPackageId Int?     @map("tour_package_id")
+  bookingId     String?  @map("booking_id") @db.Uuid // proof the tour was completed (service checks status = Completed)
+  rating        Int      @db.SmallInt // CHECK 1-5
+  comment       String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user        User         @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  destination Destination? @relation(fields: [destinationId], references: [destinationId], onDelete: Cascade)
+  tourPackage TourPackage? @relation(fields: [tourPackageId], references: [tourPackageId], onDelete: Cascade)
+  booking     Booking?     @relation(fields: [bookingId], references: [bookingId], onDelete: SetNull)
+
+  // One review per user per target (NULLs never collide in PostgreSQL)
+  @@unique([destinationId, userId])
+  @@unique([tourPackageId, userId])
+  @@index([userId])
+  @@index([bookingId])
+  @@map("reviews")
+}
+
+// -----------------------------------------------------------------------------
+// 16. AUDIT_LOGS
+// -----------------------------------------------------------------------------
+model AuditLog {
+  logId     BigInt   @id @default(autoincrement()) @map("log_id")
+  userId    Int?     @map("user_id")
+  action    String   @db.VarChar(50)
+  tableName String   @map("table_name") @db.VarChar(50)
+  recordId  String?  @map("record_id") @db.VarChar(45)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  details   Json?    @db.JsonB // small, non-personal context (e.g. { "status": "answered" })
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User? @relation(fields: [userId], references: [userId], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([tableName, createdAt])
+  @@map("audit_logs")
+}

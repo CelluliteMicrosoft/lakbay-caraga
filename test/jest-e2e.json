@@ -1,0 +1,24 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "diagnostics": false,
+        "tsconfig": {
+          "allowJs": true
+        }
+      }
+    ]
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!(@nestjs)/)"
+  ],
+  "moduleNameMapper": {
+    "^@nestjs/swagger$": "<rootDir>/mocks/nestjs-swagger.mock.js",
+    ".*load-package\\.util(\\.js)?$": "<rootDir>/mocks/load-package.mock.js"
+  }
+}
