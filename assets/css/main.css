@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --breakpoint-lg: 60rem; /* desktop starts at 960px */
+  --color-deep: #073e44;
+  --color-teal: #0d5960;
+  --color-ink: #0f3037;
+  --color-soft: #e1f0ee;
+  --color-lime: #c8e94d;
+  --color-lime-strong: #aaca31;
+  --color-sand: #f3f7f5;
+  --color-muted: #566e70;
+}
+
+body { background: var(--color-sand); color: var(--color-ink); font-family: var(--font-sans); }
+:focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors cursor-pointer; }
+  .btn-lime { @apply bg-lime text-ink hover:bg-lime-strong; }
+  .btn-dark { @apply bg-deep text-white hover:bg-teal; }
+  .btn-ghost { @apply border border-teal text-teal hover:bg-soft; }
+  .btn-off { @apply bg-slate-200 text-slate-600 cursor-not-allowed; }
+  .input { @apply w-full rounded-xl border border-muted bg-white px-3 py-2.5 text-sm; }
+  .card { @apply rounded-2xl bg-white border border-ink/10 p-5; }
+  .chip { @apply rounded-full border border-teal px-3 py-1.5 text-sm font-semibold text-teal cursor-pointer; }
+  .chip-on { @apply bg-teal text-white; }
+}
