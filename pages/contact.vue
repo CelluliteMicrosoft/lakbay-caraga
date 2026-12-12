@@ -18,17 +18,16 @@ function again() { sent.value = ''; form.name = ''; form.email = ''; form.messag
 
 <template>
   <div>
-    <h1 class="mx-auto max-w-5xl px-4 pt-10 text-3xl lg:text-4xl font-extrabold">Let’s make your Caraga journey count.</h1>
+    <h1 class="mx-auto max-w-5xl px-4 pt-10 text-3xl lg:text-4xl font-extrabold">	Contact Lakbay Caraga</h1>
     <SplitPanel>
       <template #left>
-        <h2 class="text-2xl font-extrabold">We’re here to help.</h2>
+        <h2 class="text-2xl font-extrabold">Get in Touch</h2>
         <address class="mt-4 space-y-2 not-italic text-white/90">
-          <p>Lakbay Caraga Tourism Desk<br>Butuan City, Philippines</p>
-          <p>hello@lakbaycaraga.ph</p>
-          <p>+63 85 555 0148</p>
+          <p>Lakbay Caraga Support Team<br>Butuan City, Agusan del Norte, Philippines</p>
+          <p>Lakbaycaraga@gmail.com</p>
+          <p>+63 9050375837</p>
           <p>Mon–Sat 8:00 AM–5:00 PM</p>
         </address>
-        <p class="mt-4 flex gap-2 text-sm font-semibold"><span class="rounded-full bg-white/15 px-3 py-1">Instagram</span><span class="rounded-full bg-white/15 px-3 py-1">Facebook</span></p>
       </template>
 
       <div v-if="sent" class="text-center py-10" role="status">

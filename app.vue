@@ -12,10 +12,10 @@
         <nav class="flex flex-wrap gap-4" aria-label="Footer">
           <NuxtLink to="/about" class="hover:underline">Our story</NuxtLink>
           <NuxtLink to="/contact" class="hover:underline">Contact</NuxtLink>
-          <NuxtLink to="/walk-in" class="hover:underline">Walk-in</NuxtLink>
+          <NuxtLink to="/" class="hover:underline"></NuxtLink>
           <NuxtLink to="/feedback" class="hover:underline">Feedback</NuxtLink>
         </nav>
-        <p class="text-xs text-white/70">Prototype imagery is a placeholder</p>
+        <p class="text-xs text-white/70"></p>
       </div>
     </footer>
   </div>

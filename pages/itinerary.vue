@@ -39,7 +39,6 @@ const tips = ['Book local boats a day ahead.', 'Keep weather buffers between coa
       <p class="text-sm font-bold text-lime">Your saved journey</p>
       <h1 class="mt-1 text-3xl lg:text-5xl font-extrabold">Three days, one wild coast.</h1>
       <p class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
-        <span class="rounded-full bg-white/15 px-3 py-1">May 16–19</span>
         <span class="rounded-full bg-white/15 px-3 py-1">{{ stops.length }} saved stops</span>
       </p>
     </div>
