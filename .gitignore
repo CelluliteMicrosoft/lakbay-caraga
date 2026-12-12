@@ -1,10 +1,33 @@
-node_modules
-.nuxt
-.output
-dist
-.DS_Store
- 
-node_modules/ 
-.nuxt/ 
-.output/ 
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Nuxt generated files
+.nuxt/
+.output/
+.nitro/
+.data/
+dist/
+
+# Logs
+*.log
+logs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+
+# Private keys
+*.pem
+*.key
+
+# Testing
+coverage/
