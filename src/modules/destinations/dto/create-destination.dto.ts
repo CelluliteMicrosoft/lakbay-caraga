@@ -50,11 +50,12 @@ export class CreateDestinationDto {
   @Length(1, 255)
   summary!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Long description. Defaults to the summary when omitted.' })
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @Length(1, 10000)
-  description!: string;
+  description?: string;
 
   @ApiPropertyOptional({ example: 'March to June', maxLength: 100 })
   @IsOptional()

@@ -125,7 +125,7 @@ export class DestinationsService {
           municipalityId: dto.municipalityId,
           name: dto.name,
           summary: dto.summary,
-          description: dto.description,
+          description: dto.description ?? dto.summary,
           bestTime: dto.bestTime,
           gettingThere: dto.gettingThere,
           imageUrl: dto.imageUrl,

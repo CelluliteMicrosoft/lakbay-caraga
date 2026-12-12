@@ -160,7 +160,7 @@ export class TourPackagesService {
           slug,
           name: dto.name,
           summary: dto.summary,
-          description: dto.description,
+          description: dto.description ?? dto.summary,
           tourType: toPrismaTourType(dto.tourType),
           durationDays: dto.durationDays,
           priceWithFood: dto.priceWithFood,

@@ -9,11 +9,12 @@
  *
  * DATA NOTICE: fees, hours, capacities and prices are realistic SAMPLE values for
  * development and demos. Staff must verify them with the LGU / tourism office
- * before production use. Coordinates are intentionally left NULL until verified.
+ * before production use. Coordinates are approximate (town-level at best): verify them on site before production.
  */
 import 'dotenv/config';
 import { PrismaClient, TipKind, TourType } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { EXTRA_DESTINATIONS } from './seed-data/extra-destinations';
 
 const prisma = new PrismaClient();
 
@@ -26,7 +27,7 @@ const ADMIN_ROLE = 'Tourism Staff / Admin';
 const LOCATIONS: Record<string, string[]> = {
   'Agusan del Norte': ['Butuan City', 'Cabadbaran City', 'Nasipit', 'Buenavista', 'Magallanes'],
   'Agusan del Sur': ['Prosperidad', 'Bayugan City', 'San Francisco', 'Bunawan', 'Esperanza'],
-  'Surigao del Norte': ['Surigao City', 'General Luna', 'Dapa', 'Pilar', 'Del Carmen', 'Socorro'],
+  'Surigao del Norte': ['Surigao City', 'General Luna', 'Dapa', 'Pilar', 'Del Carmen', 'Socorro', 'Mainit'],
   'Surigao del Sur': [
     'Tandag City',
     'Bislig City',
@@ -37,6 +38,7 @@ const LOCATIONS: Record<string, string[]> = {
     'Barobo',
     'Cantilan',
     'Lanuza',
+    'Cortes',
   ],
   'Dinagat Islands': ['San Jose', 'Basilisa', 'Cagdianao', 'Dinagat', 'Libjo', 'Loreto', 'Tubajon'],
 };
@@ -53,7 +55,7 @@ const CATEGORIES: { name: string; description: string }[] = [
 // -----------------------------------------------------------------------------
 // Destinations
 // -----------------------------------------------------------------------------
-interface DestinationSeed {
+export interface DestinationSeed {
   slug: string;
   name: string;
   province: string;
@@ -71,7 +73,18 @@ interface DestinationSeed {
   tips: { kind: TipKind; text: string }[];
 }
 
-const DESTINATIONS: DestinationSeed[] = [
+// Approximate [latitude, longitude]. Town-level accuracy at best: verify on site before production.
+const COORDS: Record<string, [number, number]> = {
+  'agusan-marsh-wildlife-sanctuary': [8.35, 125.95], 'balangay-shrine-museum': [8.9655, 125.504], 'britania-group-of-islands': [8.78, 126.28],
+  'butuan-national-museum': [8.9496, 125.5409], 'cagwait-white-beach': [8.94, 126.13], 'cloud-9-boardwalk': [9.8425, 126.1638],
+  'dayasan-floating-village': [9.758, 125.501], 'guyam-island': [9.7917, 126.1722], 'hinatuan-enchanted-river': [8.4187, 126.3305],
+  'lake-mainit': [9.45, 125.5167], 'laswitan-lagoon': [9.22, 126.18], 'mabua-pebble-beach': [9.7348, 125.5638],
+  'magallanes-marker': [8.984, 125.483], 'magpupungko-rock-pools': [9.923, 126.123], 'mount-hilong-hilong': [9.1, 125.6],
+  'naked-island': [9.752, 126.18], 'siargao-island': [9.8482, 126.0458], 'sohoton-cove': [9.642, 125.964],
+  'sugba-lagoon': [9.825, 126.015], 'tinuy-an-falls': [8.185, 126.145],
+};
+
+const BASE_DESTINATIONS: DestinationSeed[] = [
   {
     slug: 'tinuy-an-falls',
     name: 'Tinuy-an Falls',
@@ -271,6 +284,8 @@ interface PackageSeed {
   schedule: { departureDate: string; maxSlots: number; openForJoiners: boolean };
 }
 
+const DESTINATIONS: DestinationSeed[] = [...BASE_DESTINATIONS, ...EXTRA_DESTINATIONS];
+
 const PACKAGES: PackageSeed[] = [
   {
     slug: 'surigao-del-sur-land-loop',
@@ -405,6 +420,8 @@ async function seedDestinations(
       imageUrl: d.imageUrl,
       imageAlt: d.imageAlt,
       capacity: d.capacity,
+      latitude: COORDS[d.slug]?.[0] ?? null,
+      longitude: COORDS[d.slug]?.[1] ?? null,
     };
 
     const destinationId = await prisma.$transaction(async (tx) => {
@@ -541,6 +558,21 @@ async function seedAdmin(roleIds: Map<string, number>): Promise<void> {
   }
 }
 
+async function seedTourist(roleIds: Map<string, number>): Promise<void> {
+  const email = (process.env.SEED_TOURIST_EMAIL ?? 'tourist@lakbaycaraga.test').toLowerCase();
+  const roleId = roleIds.get('Registered User');
+  if (roleId === undefined) throw new Error('Tourist role was not seeded');
+  const passwordHash = await argon2.hash(process.env.SEED_TOURIST_PASSWORD ?? 'Tourist123!', {
+    type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1,
+  });
+  await prisma.user.upsert({
+    where: { email },
+    update: { roleId, isActive: true }, // never resets an existing password
+    create: { email, name: 'Sample Tourist', passwordHash, roleId, isActive: true },
+  });
+  console.log(`  sample tourist account: ${email}`);
+}
+
 async function main(): Promise<void> {
   console.log('Seeding Lakbay Caraga database...');
   const roleIds = await seedRoles();
@@ -549,6 +581,7 @@ async function main(): Promise<void> {
   const destinationIds = await seedDestinations(municipalityIds, categoryIds);
   await seedTourPackages(destinationIds);
   await seedAdmin(roleIds);
+  await seedTourist(roleIds);
   console.log('Seeding complete.');
 }
 
