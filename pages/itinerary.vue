@@ -27,7 +27,7 @@ onMounted(async () => {
 })
 watch(() => stops.value.length, hydrate)
 function add() { if (pick.value) { addStop(pick.value); pick.value = '' } }
-const days = [{ n: 1, title: 'River country' }, { n: 2, title: 'Falls & forest' }, { n: 3, title: 'Island rhythm' }]
+const days = [{ n: 1, title: '' }, { n: 2, title: '' }, { n: 3, title: '' }]
 const byDay = (day: number) => stops.value.filter(s => s.day === day)
 const nextDay = (s: { day: number }) => { s.day = s.day >= 3 ? 1 : s.day + 1 }
 const tips = ['Book local boats a day ahead.', 'Keep weather buffers between coastal stops.', 'Start road transfers before sunrise.']
@@ -39,6 +39,7 @@ const tips = ['Book local boats a day ahead.', 'Keep weather buffers between coa
       <p class="text-sm font-bold text-lime">Your saved journey</p>
       <h1 class="mt-1 text-3xl lg:text-5xl font-extrabold">Three days, one wild coast.</h1>
       <p class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
+
         <span class="rounded-full bg-white/15 px-3 py-1">{{ stops.length }} saved stops</span>
       </p>
     </div>
@@ -72,7 +73,6 @@ const tips = ['Book local boats a day ahead.', 'Keep weather buffers between coa
 
     <aside class="h-fit rounded-3xl bg-teal p-6 text-white lg:sticky lg:top-24">
       <h2 class="text-xl font-extrabold">Trip snapshot</h2>
-      <p class="mt-3"><b class="text-3xl">286 km</b><br><span class="text-white/80">estimated route</span></p>
       <p class="mt-3"><b class="text-3xl">3 days</b><br><span class="text-white/80">easy pace</span></p>
       <ul class="mt-4 space-y-2 text-sm">
         <li v-for="t in tips" :key="t" class="flex gap-2"><span class="text-lime">✓</span>{{ t }}</li>
